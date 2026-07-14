@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мини-Игры</title>
+    <style>
+        :root { --p: #4a90e2; --bg: #1a1a1a; --pan: #2a2a2a; --txt: #ffffff; }
+        body { font-family: sans-serif; margin: 0; background: var(--bg); color: var(--txt); display: flex; flex-direction: column; align-items: center; }
+        header { background: var(--pan); width: 100%; padding: 10px 0; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        nav { display: flex; justify-content: center; gap: 8px; margin-top: 5px; flex-wrap: wrap; }
+        .t-btn { background: #333; color: #fff; border: 2px solid var(--p); padding: 8px 16px; cursor: pointer; border-radius: 5px; }
+        .t-btn.active, .t-btn:hover { background: var(--p); }
+        .g-container { display: none; margin: 20px auto; padding: 15px; background: var(--pan); border-radius: 10px; flex-direction: column; align-items: center; }
+        .g-container.active { display: flex; }
+        .action-btn { background: #27ae60; color: white; border: none; padding: 8px 12px; cursor: pointer; border-radius: 3px; margin-bottom: 10px; }
+        .st-box { margin-top: 10px; font-weight: bold; min-height: 20px; }
+        .cell-l { background: #f0d9b5; } .cell-d { background: #b58863; }
+        /* Карты */
+        .m-grid { display: grid; grid-template-columns: repeat(4, 70px); gap: 8px; }
+        .m-card { width: 70px; height: 70px; background: #444; display: flex; align-items: center; justify-content: center; font-size: 28px; cursor: pointer; border-radius: 5px; user-select: none; }
+        .m-card.flipped { background: #fff; }
+        /* Шашки */
+        .ch-board { display: grid; grid-template-columns: repeat(8, 45px); grid-template-rows: repeat(8, 45px); border: 3px solid #333; }
+        .ch-cell { width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; }
+        .ch-high { background: #769656 !important; cursor: pointer; }
+        .checker { width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+        .checker.player { background: #e74c3c; border: 2px solid #c0392b; }
+        .checker.ai { background: #2c3e50; border: 2px solid #1a252f; }
+        .checker.king { border-radius: 20%; border-color: #f1c40f; }
+        /* Шахматы */
+        .cs-board { display: grid; grid-template-columns: repeat(8, 45px); grid-template-rows: repeat(8, 45px); border: 3px solid #333; }
+        .cs-cell { width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; font-size: 30px; user-select: none; }
+        .cs-high { background: #9bbc0f !important; cursor: pointer; }
+        /* Сапер */
+        .mn-grid { display: grid; grid-template-columns: repeat(10, 32px); gap: 2px; background: #333; padding: 2px; }
+        .mn-cell { width: 32px; height: 32px; background: #666; display: flex; align-items: center; justify-content: center; font-weight: bold; cursor: pointer; user-select: none; }
+        .mn-cell.revealed { background: #bbb; color: #000; }
+        .mn-cell.mine { background: #c0392b; }
+        .mn-cell.flagged { background: #f1c40f; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Игровой Портал</h1>
+    <nav>
+        <button class="t-btn active" onclick="swTab('mem', event)">Память</button>
+        <button class="t-btn" onclick="swTab('chk', event)">Шашки</button>
+        <button class="t-btn" onclick="swTab('chs', event)">Шахматы</button>
+        <button class="t-btn" onclick="swTab('mne', event)">Сапёр</button>
+    </nav>
+</header>
+<div id="mem" class="g-container active">
+    <h2>Карточная память</h2>
+    <button class="action-btn" onclick="inMem()">Заново</button>
+    <div class="m-grid" id="m-board"></div>
+    <div id="m-status" class="st-box">Найдите пары!</div>
+</div>
+<div id="chk" class="g-container">
+    <h2>Шашки против ИИ</h2>
+    <button class="action-btn" onclick="inChk()">Заново</button>
+    <div class="ch-board" id="ch-board"></div>
+    <div id="ch-status" class="st-box">Ваш ход (Красные)</div>
+</div>
+<div id="chs" class="g-container">
+    <h2>Шахматы против ИИ</h2>
+    <button class="action-btn" onclick="inChs()">Заново</button>
+    <div class="cs-board" id="chess-board"></div>
+    <div id="cs-status" class="st-box">Ваш ход (Белые)</div>
+</div>
+<div id="mne" class="g-container">
+    <h2>Сапёр</h2>
+    <button class="action-btn" onclick="inMne()">Заново</button>
+    <div class="mn-grid" id="mn-board"></div>
+    <div id="mn-status" class="st-box">ЛКМ — открыть, ПКМ — флаг.</div>
+</div>
+<script>
+    function swTab(tId, e) {
+        document.querySelectorAll('.g-container').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.t-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tId).classList.add('active'); e.target.classList.add('active');
+        if(tId === 'mem') inMem(); if(tId === 'chk') inChk(); if(tId === 'chs') inChs(); if(tId === 'mne') inMne();
+    }
+    // === ИГРА 1: КАРТОЧНАЯ ПАМЯТЬ ===
+    let mIcons = ['🍎','🍎','🍌','🍌','🍇','🍇','🍓','🍓','🍒','🍒','🍍','🍍','🥝','🥝','🍉','🍉'], cCards = [], lMem = false;
+    function inMem() {
+        const b = document.getElementById('m-board'); b.innerHTML = ''; cCards = []; lMem = false;
+        document.getElementById('m-status').innerText = "Найдите пары!";
+        let sh = [...mIcons].sort(() => Math.random() - 0.5);
+        sh.forEach(ic => {
+            const c = document.createElement('div'); c.classList.add('m-card'); c.dataset.icon = ic;
+            c.addEventListener('click', function() {
+                if (lMem || this.classList.contains('flipped')) return;
+                this.classList.add('flipped'); this.innerText = this.dataset.icon; cCards.push(this);
+                if (cCards.length === 2) {
+                    lMem = true;
+                    if (cCards[0].dataset.icon === cCards[1].dataset.icon) { cCards = []; lMem = false; if(document.querySelectorAll('.m-card.flipped').length === mIcons.length) document.getElementById('m-status').innerText = "Победа!"; }
+                    else { setTimeout(() => { cCards[0].classList.remove('flipped'); cCards[0].innerText = ''; cCards[1].classList.remove('flipped'); cCards[1].innerText = ''; cCards = []; lMem = false; }, 800); }
+                }
+            });
+            b.appendChild(c);
+        });
+    }
+    // === ИГРА 2: ШАШКИ ===
+    let chGrid = [], sChk = null;
+    function inChk() {
+        chGrid = Array(8).fill(null).map(() => Array(8).fill(null));
+        for(let r=0; r<3; r++) for(let c=0; c<8; c++) if((r+c)%2===1) chGrid[r][c] = {p: 'ai', k: false};
+        for(let r=5; r<8; r++) for(let c=0; c<8; c++) if((r+c)%2===1) chGrid[r][c] = {p: 'user', k: false};
+        sChk = null; document.getElementById('ch-status').innerText = "Ваш ход (Красные)"; rChk();
+    }
+    function rChk() {
+        const b = document.getElementById('ch-board'); b.innerHTML = '';
+        for(let r=0; r<8; r++) for(let c=0; c<8; c++) {
+            const cl = document.createElement('div'); cl.classList.add('ch-cell', (r+c)%2===1 ? 'cell-d' : 'cell-l');
+            let it = chGrid[r][c];
+            if(it) {
+                const ch = document.createElement('div'); ch.classList.add('checker', it.p === 'user' ? 'player' : 'ai'); if(it.k) ch.classList.add('king');
+                ch.addEventListener('click', (e) => { 
+                    e.stopPropagation(); if(it.p!=='user')return; 
+                    document.querySelectorAll('.ch-high').forEach(el=>el.classList.remove('ch-high')); 
+                    sChk={r,c}; let dirs=[[-1,-1],[-1,1]]; if(it.k) dirs.push([1,-1],[1,1]); 
+                    dirs.forEach(d=>{ 
+                        let nr=r+d[0], nc=c+d[1]; 
+                        if(nr>=0 && nr<8 && nc>=0 && nc<8 && !chGrid[nr][nc]) {
+                            document.querySelector(`[data-r='${nr}'][data-c='${nc}']`).classList.add('ch-high');
+                        }
+                        let tr=r+d[0]*2, tc=c+d[1]*2; 
+                        if(tr>=0 && tr<8 && tc>=0 && tc<8 && !chGrid[tr][tc] && chGrid[nr][nc] && chGrid[nr][nc].p==='ai') {
+                            document.querySelector(`[data-r='${tr}'][data-c='${tc}']`).classList.add('ch-high');
+                        }
+                    }); 
+                });
+                cl.appendChild(ch);
+            }
+            cl.addEventListener('click', () => {
+                if(!cl.classList.contains('ch-high')) return; let sr=sChk.r, sc=sChk.c; chGrid[r][c]=chGrid[sr][sc]; chGrid[sr][sc]=null; if(Math.abs(r-sr)===2) chGrid[(r+sr)/2][(c+sc)/2]=null; if(r===0) chGrid[r][c].k=true; sChk=null; rChk(); document.getElementById('ch-status').innerText = "Ход ИИ..."; setTimeout(aiChk, 400);
+            });
+            cl.dataset.r = r; cl.dataset.c = c; b.appendChild(cl);
+        }
+    }
+    function aiChk() {
+        let m = [];
+        for(let r=0; r<8; r++) for(let c=0; c<8; c++) if(chGrid[r][c]&&chGrid[r][c].p==='ai') {
+            let dirs=[[1,-1],[1,1]]; if(chGrid[r][c].k) dirs.push([-1,-1],[-1,1]);
+            dirs.forEach(d=>{ 
+                let nr=r+d[0], nc=c+d[1]; 
+                if(nr>=0 && nr<8 && nc>=0 && nc<8){ 
+                    if(!chGrid[nr][nc]) m.push({f:{r,c},t:{r:nr,c:nc},w:1}); 
+                    let tr=r+d[0]*2, tc=c+d[1]*2; 
+                    if(tr>=0 && tr<8 && tc>=0 && tc<8 && !chGrid[tr][tc] && chGrid[nr][nc] && chGrid[nr][nc].p==='user') {
+                        m.push({f:{r,c},t:{r:tr,c:tc},w:10,e:{r:nr,c:nc}});
+                    }
+                } 
+            });
+        }
+        if(m.length>0) { 
+            m.sort((a,b)=>b.w-a.w); 
+            let maxW = m[0].w;
+            let best=m.filter(x=>x.w===maxW), choice=best[Math.floor(Math.random()*best.length)]; 
+            let pc=chGrid[choice.f.r][choice.f.c]; chGrid[choice.t.r][choice.t.c]=pc; chGrid[choice.f.r][choice.f.c]=null; 
+            if(choice.e) chGrid[choice.e.r][choice.e.c]=null; if(choice.t.r===7) pc.k=true; 
+        }
+        rChk(); document.getElementById('ch-status').innerText = "Ваш ход (Красные)";
+    }
+    // === ИГРА 3: ШАХМАТЫ ===
+    const sy = { 'r':'♜','n':'♞','b':'♝','q':'♛','k':'♚','p':'♟','R':'♖','N':'♘','B':'♗','Q':'♕','K':'♔','P':'♙','':'' };
+    let csGrid = [], sCs = null;
+    function inChs() {
+        csGrid = [
+            ['r','n','b','q','k','b','n','r'],['p','p','p','p','p','p','p','p'],
+            ['','','','','','','',''],['','','','','','','',''],['','','','','','','',''],['','','','','','','',''],
+            ['P','P','P','P','P','P','P','P'],['R','N','B','Q','K','B','N','R']
+        ];
+        sCs = null; document.getElementById('cs-status').innerText = "Ваш ход (Белые)"; rChs();
+    }
+    function rChs() {
+        const b = document.getElementById('chess-board'); b.innerHTML = '';
+        for(let r=0; r<8; r++) for(let c=0; c<8; c++) {
+            const cl = document.createElement('div'); cl.classList.add('cs-cell', (r+c)%2===1 ? 'cell-d' : 'cell-l');
+            let cd = csGrid[r][c]; cl.innerText = sy[cd] || ''; cl.style.color = (cd && cd===cd.toUpperCase()) ? '#fff' : '#000';
+            cl.addEventListener('click', () => clCs(r, c)); cl.dataset.cr = r; cl.dataset.cc = c; b.appendChild(cl);
+        }
+    }
+    function isWh(cd) { return cd && cd === cd.toUpperCase(); }
+    function isBl(cd) { return cd && cd === cd.toLowerCase(); }
+    
+    function gMoves(r, c, grid) {
+        let moves = [], cd = grid[r][c], type = cd.toLowerCase(), white = isWh(cd);
+        let dirs = [];
+        if (type === 'p') {
+            let dir = white ? -1 : 1;
+            if (r+dir>=0 && r+dir<8 && !grid[r+dir][c]) { moves.push({r: r+dir, c: c}); if(((white && r===6) || (!white && r===1)) && !grid[r+dir*2][c]) moves.push({r: r+dir*2, c: c}); }
+            [-1, 1].forEach(dc => { let nc=c+dc; if(r+dir>=0 && r+dir<8 && nc>=0 && nc<8 && grid[r+dir][nc] && (white ? isBl(grid[r+dir][nc]) : isWh(grid[r+dir][nc]))) moves.push({r: r+dir, c: nc}); });
+        } else if (type === 'n') {
+            [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(d => { let nr=r+d[0], nc=c+d[1]; if(nr>=0 && nr<8 && nc>=0 && nc<8 && (!grid[nr][nc] || (white ? isBl(grid[nr][nc]) : isWh(grid[nr][nc])))) moves.push({r: nr, c: nc}); });
+        } else if (type === 'k') {
+            for(let dr=-1; dr<=1; dr++) for(let dc=-1; dc<=1; dc++) { if(dr===0&&dc===0)continue; let nr=r+dr, nc=c+dc; if(nr>=0&&nr<8&&nc>=0&&nc<8&&(!grid[nr][nc]||(white?isBl(grid[nr][nc]):isWh(grid[nr][nc])))) moves.push({r:nr, c:nc}); }
+        } else {
+            if (type === 'r' || type === 'q') dirs.push([0,1],[0,-1],[1,0],[-1,0]);
+            if (type === 'b' || type === 'q') dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);
+            dirs.forEach(d => {
+                let nr = r + d[0], nc = c + d[1];
+                while (nr>=0 && nr<8 && nc>=0 && nc<8) {
+                    if (!grid[nr][nc]) { moves.push({r: nr, c: nc}); } 
+                    else { if (white ? isBl(grid[nr][nc]) : isWh(grid[nr][nc])) moves.push({r: nr, c: nc}); break; }
+                    nr += d[0]; nc += d[1];
+                }
+            });
+        }
+        return moves;
+    }
+    function clCs(r, c) {
+        let cell = document.querySelector(`[data-cr='${r}'][data-cc='${c}']`);
+        if(cell.classList.contains('cs-high')) {
+            csGrid[r][c] = csGrid[sCs.r][sCs.c]; csGrid[sCs.r][sCs.c] = ''; sCs = null; rChs(); document.getElementById('cs-status').innerText = "Ход ИИ..."; setTimeout(aiChs, 400); return;
+        }
+        document.querySelectorAll('.cs-high').forEach(el => el.classList.remove('cs-high'));
+        let cd = csGrid[r][c];
+        if(isWh(cd)) { sCs = {r, c}; gMoves(r, c, csGrid).forEach(m => document.querySelector(`[data-cr='${m.r}'][data-cc='${m.c}']`).classList.add('cs-high')); }
+    }
+    function aiChs() {
+        let moves = [];
+        for(let r=0; r<8; r++) for(let c=0; c<8; c++) if(isBl(csGrid[r][c])) {
+            gMoves(r, c, csGrid).forEach(m => { let t = csGrid[m.r][m.c]; moves.push({fr:r, fc:c, tr:m.r, tc:m.c, w: t ? 10 : 1}); });
+        }
+        if(moves.length > 0) { moves.sort((a,b) => b.w - a.w); let best=moves.filter(x=>x.w===moves[0].w), m = best[Math.floor(Math.random() * best.length)]; csGrid[m.tr][m.tc] = csGrid[m.fr][m.fc]; csGrid[m.fr][m.fc] = ''; }
+        rChs(); document.getElementById('cs-status').innerText = "Ваш ход (Белые)";
+    }
+    // === ИГРА 4: САПЕР ===
+    let sz = 10, mCnt = 15, mnGrid = [], revCnt = 0, gOver = false;
+    function inMne() {
+        mnGrid = Array(sz).fill(null).map(() => Array(sz).fill(null).map(() => ({ m:false, r:false, f:false, c:0 })));
+        revCnt = 0; gOver = false; document.getElementById('mn-status').innerText = "ЛКМ — копать, ПКМ — флаг.";
+        let p = 0; while(p < mCnt) { let r = Math.floor(Math.random()*sz), c = Math.floor(Math.random()*sz); if(!mnGrid[r][c].m) { mnGrid[r][c].m = true; p++; } }
+        for(let r=0; r<sz; r++) for(let c=0; c<sz; c++) {
+            if(mnGrid[r][c].m) continue; let cnt = 0;
+            for(let dr=-1; dr<=1; dr++) for(let dc=-1; dc<=1; dc++) if(r+dr>=0 && r+dr<sz && c+dc>=0 && c+dc<sz && mnGrid[r+dr][c+dc].m) cnt++;
+            mnGrid[r][c].c = cnt;
+        }
+        rMne();
+    }
+    function rMne() {
+        const b = document.getElementById('mn-board'); b.innerHTML = '';
+        for(let r=0; r<sz; r++) for(let c=0; c<sz; c++) {
+            const cl = document.createElement('div'); cl.classList.add('mn-cell'); let d = mnGrid[r][c];
+            if(d.r) { cl.classList.add('revealed'); if(d.m) { cl.classList.add('mine'); cl.innerText = '💣'; } else if(d.c > 0) cl.innerText = d.c; }
+            else if(d.f) { cl.classList.add('flagged'); cl.innerText = '🚩'; }
+            cl.addEventListener('click', () => rvMne(r, c));
+            cl.addEventListener('contextmenu', (e) => { e.preventDefault(); if(!gOver && !mnGrid[r][c].r) { mnGrid[r][c].f = !mnGrid[r][c].f; rMne(); } });
+            b.appendChild(cl);
+        }
+    }
+    function rvMne(r, c) {
+        if(gOver || mnGrid[r][c].r || mnGrid[r][c].f) return; mnGrid[r][c].r = true;
+        if(mnGrid[r][c].m) { gOver = true; for(let i=0; i<sz; i++) for(let j=0; j<sz; j++) if(mnGrid[i][j].m) mnGrid[i][j].r = true; rMne(); document.getElementById('mn-status').innerText = "Взрыв! Конец игры."; return; }
+        revCnt++; if(mnGrid[r][c].c === 0) { for(let dr=-1; dr<=1; dr++) for(let dc=-1; dc<=1; dc++) if(r+dr>=0 && r+dr<sz && c+dc>=0 && c+dc<sz) rvMne(r+dr, c+dc); }
+        if(revCnt === (sz*sz) - mCnt) { gOver = true; document.getElementById('mn-status').innerText = "Вы победили!"; } rMne();
+    }
+
+    window.onload = () => { inMem(); };
+</script>
+</body>
+</html>
